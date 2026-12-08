@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cyber HNC and HND Unit Selector</title>
+<title>Cyber HNC, HND and BSc Unit Selector</title>
+<meta name="claude:search" content="A worksheet for choosing Pearson HNC and HND computing units and final-year BSc courses for a Cybersecurity degree. Users click units to fill optional slots, answer whether to keep an overlapping first-year course, and see semester-by-semester guidance plans with credit-hour totals. Choices export to Excel. Also known as a course selector or study plan builder.">
+
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a calm registrar's worksheet.
@@ -118,13 +120,22 @@ footer{padding:30px 0 60px;display:flex;flex-wrap:wrap;gap:12px;align-items:cent
 .lo-t{border:0;background:none;padding:4px 0;min-height:30px;font:600 13px Archivo;color:var(--red);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 ol.lo{margin:4px 0 6px;padding-left:2.4em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 ol.lo li{margin:2px 0}ol.lo li::marker{font-weight:700;color:var(--mut);content:"LO" counter(list-item) "  "}
+.c.E{background:light-dark(#e6f1fb,#0c2d4a)}
+.sem.over{border-color:var(--red)}.sem.over>div:first-child{color:var(--red)}
+.ask{margin-top:26px;padding:16px 18px;border:2px solid var(--ink)}
+.ask h3{border:0;padding:0;margin:0 0 8px;font-size:20px}
+.ask p{margin:0 0 12px;max-width:80ch}
+.ask label{display:block;font:700 14px Archivo;margin-bottom:6px}
+.ask select{font:16px Archivo;min-height:44px;padding:8px 10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;width:min(560px,100%)}
+.ask .res{margin:10px 0 0;font-size:14px}
+.ask .res.chg{color:var(--red)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:14px;display:none;z-index:9;max-width:90vw}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<h1>Cybersecurity — HNC and HND unit selector</h1>
-<p class="sub">Pearson BTEC Higher Nationals in Computing (2027 suite), General pathway. The Pearson mandatory units are fixed on the left; click units on the right to fill the optional slots. Each stage ends with its student guidance plan, apprenticeship included. Download your choices as Excel at the end.</p>
+<h1>Cybersecurity — HNC, HND and BSc unit selector</h1>
+<p class="sub">Pearson BTEC Higher Nationals in Computing (2027 suite), General pathway, then the BSc final year. The fixed units are on the left; click units on the right to fill the open slots. Each stage ends with its student guidance plan, apprenticeship included. Download your choices as Excel at the end.</p>
 </div></header>
 
 
@@ -139,6 +150,7 @@ ol.lo li{margin:2px 0}ol.lo li::marker{font-weight:700;color:var(--mut);content:
 <label class="chk"><input type="checkbox" id="lo4"> Show all learning outcomes</label>
 <div id="o4"></div></div>
 </div>
+<div class="ask" id="foc"></div>
 <div class="pl" id="plHNC"></div>
 </section>
 
@@ -152,6 +164,15 @@ ol.lo li{margin:2px 0}ol.lo li::marker{font-weight:700;color:var(--mut);content:
 <div id="o5"></div></div>
 </div>
 <div class="pl" id="plHND"></div>
+</section>
+
+<section id="bsc">
+<div class="head"><span class="step">3</span><h2>BSc — Year 4</h2><span class="cnt" id="cBSC"></span></div>
+<div class="grid">
+<div><h3>Your BSc additions <small id="bsc-c"></small></h3><div id="mB"></div></div>
+<div><h3>Year 4 courses <small>click to add · choose 2</small></h3><div id="oB"></div></div>
+</div>
+<div class="pl" id="plBSC"></div>
 </section>
 
 <footer>
@@ -191,11 +212,18 @@ const cred=n=>n===502?30:15;
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// BSc Year 4 choices: the two Year 4 courses and the Department Electives from the 2026-2027 BSc Cybersecurity plan
+const BS=[['203362','Penetration Testing','y4','Ethical Hacking'],['10203340','Cryptography','y4','Discrete Maths'],
+ ['40201441','Internet of Things','de'],['40201450','Cloud Computing','de'],['203403','Risk Management','de'],['203422','Secure Coding','de'],['203480','System Administration','de'],['203450','AI Cybersecurity','de'],['203460','Incident Handling & Advanced Forensics (DFIR)','de'],['203461','Cybersecurity Operations','de'],['203421','Web and Mobile Security','de'],['203474','Special Topics in Cybersecurity','de']
+].map(([c,t,k,pre])=>({c,t,k,pre:pre||''}));
+const BC=Object.fromEntries(BS.map(b=>[b.c,b]));const NB=2;
 const KEY='htu-cyber-hn-unit-selector-v1';
-const fresh=()=>({o4:[],o5:[],who:''});
+const fresh=()=>({o4:[],o5:[],bs:[],foc:'keep',who:''});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.o4))S=fresh();
 S.o4=S.o4.filter(n=>UN[n]&&UN[n].l===4&&!M4.includes(n)).slice(0,N4);S.o5=(S.o5||[]).filter(n=>UN[n]&&UN[n].l===5&&!M5.includes(n)).slice(0,N5);
+S.bs=(Array.isArray(S.bs)?S.bs:[]).filter(c=>BC[c]).slice(0,NB);
+if(S.foc!=='keep'&&!(UN[S.foc]&&UN[S.foc].l===4&&!M4.includes(S.foc)&&!S.o4.includes(S.foc)))S.foc='keep';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)};
 
@@ -213,7 +241,7 @@ function panel(level,mand,sel,cap,spec,leftId,rightId){
   $(leftId).innerHTML=`<div class="sub2">Mandatory</div>`+mand.map(n=>fixed(n,UN[n].t,`${LAB[n].replace(' · 30 credits','')} · ${cred(n)} credits · ${CH(n)} CH`)).join('')+
     `<div class="sub2">Your optional choices (${sel.length}/${cap})</div>`+sel.map(n=>chosen(n,UN[n].t,`${kindLabel(UN[n])} · 15 credits · ${CH(n)} CH`,'u'+n)).join('')+slots(cap-sel.length,'Optional slot — click a unit on the right');
   const full=sel.length>=cap;
-  const pool=U.filter(u=>u.l===level&&!mand.includes(u.n)&&!sel.includes(u.n)&&(u.k==='opt'||(u.k==='spec'&&spec)));
+  const pool=U.filter(u=>u.l===level&&!mand.includes(u.n)&&!sel.includes(u.n)&&u.n!==S.foc&&(u.k==='opt'||(u.k==='spec'&&spec)));
   const g=(k,h)=>{const a=pool.filter(u=>u.k===k);return a.length?`<div class="sub2">${h} (${a.length})</div>`+a.map(u=>opt(u.n,u.t,kindLabel(u),'u'+u.n,full)).join(''):''};
   $(rightId).innerHTML=(full?`<p class="note">All ${cap} optional slots are filled. Remove one on the left to swap.</p>`:'')+g('opt','Optional units (Table 2)')+g('spec','Specialist units from other pathways');
   return mand.reduce((s,n)=>s+cred(n),0)+sel.length*15;
@@ -223,8 +251,18 @@ function panel(level,mand,sel,cap,spec,leftId,rightId){
 const F=(sem,name,ch,cat,code)=>({sem,name,ch,cat,code:code||''});
 const pu=(sem,n)=>F(sem,`${n} ${UN[n].t} ${n<500?'*':'**'}`,CH(n),n<500?'P4':'P5','Pearson unit');
 const po=(sem,arr,i,lv)=>{const n=S[arr][i];return n?pu(sem,n):Object.assign(F(sem,`${lv} optional unit ${i+1} (not chosen yet)`,lv==='HNC'?4:3,lv==='HNC'?'P4':'P5'),{empty:1})};
+function focItem(){
+  if(S.foc==='keep')return F('Y1S1','Fundamentals of Computing',3,'U','303131');
+  const x=pu('Y1S1',S.foc);x.name+=' (replaces Fundamentals of Computing)';x.ch=3;return x;
+}
+const bo=i=>{const c=S.bs[i];return c?F('Y4S2',BC[c].t,3,BC[c].k==='de'?'E':'D',c):Object.assign(F('Y4S2',`Year 4 course ${i+1} (not chosen yet)`,3,'D'),{empty:1})};
+function bscPlan(){return [...hndPlan(),
+  F('Y3S2','University Elective 3',1,'U'),F('Y3S2','Leadership Camp',1,'U','30302232'),
+  F('Y4S1','Capstone Project I',1,'D','10203491'),
+  F('Y4S2','Capstone Project II',2,'D','10203492'),bo(0),bo(1),
+  F('Y4S2','Department Elective 1',3,'E'),F('Y4S2','Department Elective 2',3,'E'),F('Y4S2','Department Elective 3',3,'E')];}
 function y12(){return [
- F('Y1S1','English Pre-Intermediate Intensive + Lab',4,'U','30301121'),F('Y1S1','Military Sciences',1,'U','30302129'),F('Y1S1','Arabic Language & Communication Skills',1,'U','30301111'),F('Y1S1','Professional Skills',1,'U','40302111'),F('Y1S1','Functional Maths',3,'U','30303111'),F('Y1S1','Fundamentals of Computing',3,'U','303131'),F('Y1S1','STEM Lab 1',1,'U','30303121'),pu('Y1S1',401),
+ F('Y1S1','English Pre-Intermediate Intensive + Lab',4,'U','30301121'),F('Y1S1','Military Sciences',1,'U','30302129'),F('Y1S1','Arabic Language & Communication Skills',1,'U','30301111'),F('Y1S1','Professional Skills',1,'U','40302111'),F('Y1S1','Functional Maths',3,'U','30303111'),focItem(),F('Y1S1','STEM Lab 1',1,'U','30303121'),pu('Y1S1',401),
  F('Y1S2','English Intermediate',3,'U','30301122'),pu('Y1S2',428),po('Y1S2','o4',0,'HNC'),pu('Y1S2',402),po('Y1S2','o4',1,'HNC'),
  F('Y2S1','English Upper-Intermediate',3,'U','30301123'),pu('Y2S1',403),po('Y2S1','o4',2,'HNC'),F('Y2S1','Data Science Programming',4,'D','204281'),F('Y2S1','Digital Logic Design',3,'D','203282'),
  F('Y2S2','Community Service',0,'U','8100'),F('Y2S2','Career Readiness Workshop',0,'U','7102'),pu('Y2S2',404),F('Y2S2','AI',4,'D')];}
@@ -237,9 +275,9 @@ function hndPlan(){
    F('Y3SU','Apprenticeship for Cybersecurity 1',6,'A','203290'),
    F('Y4S1','Apprenticeship for Cybersecurity 2',6,'A','203291'),F('Y4S1','Apprenticeship for Cybersecurity 3',6,'A','203391')];
 }
-const ORD={U:0,P4:1,P5:2,D:3,A:4,O:5};
+const ORD={U:0,P4:1,P5:2,D:3,E:4,A:5,O:6};
 const byOrd=(a,b)=>ORD[a.cat]-ORD[b.cat];
-const SN={Y1S1:'Year 1 · Semester 1',Y1S2:'Year 1 · Semester 2',Y2S1:'Year 2 · Semester 1',Y2S2:'Year 2 · Semester 2',Y2SU:'Year 2 · Summer',Y3S1:'Year 3 · Semester 1',Y3S2:'Year 3 · Semester 2',Y3SU:'Year 3 · Summer',Y4S1:'Year 4 · Semester 1',OUT:'Does not fit'};
+const SN={Y1S1:'Year 1 · Semester 1',Y1S2:'Year 1 · Semester 2',Y2S1:'Year 2 · Semester 1',Y2S2:'Year 2 · Semester 2',Y2SU:'Year 2 · Summer',Y3S1:'Year 3 · Semester 1',Y3S2:'Year 3 · Semester 2',Y3SU:'Year 3 · Summer',Y4S1:'Year 4 · Semester 1',Y4S2:'Year 4 · Semester 2',OUT:'Does not fit'};
 function fillGap(it,target,sems){
   const tot=it.reduce((a,x)=>a+x.ch,0);let gap=target-tot;
   for(const k of sems){if(gap<=0)break;const room=18-it.filter(x=>x.sem===k).reduce((a,x)=>a+x.ch,0);const add=Math.min(room,gap);if(add>0){it.push(Object.assign(F(k,'Open slot — course to be decided',add,'O'),{open:1}));gap-=add}}
@@ -253,14 +291,40 @@ function drawPlan(el,title,sub,it,target,sems,isCap){
   const ok=isCap?placed<=target:placed===target;
   el.innerHTML=`<h3>${esc(title)}</h3><p class="sub">${esc(sub)}</p>
   <div class="tot"><div class="${ok?'ok':'bad'}"><b>${placed} / ${target}</b><span>credit hours placed${isCap?' (cap)':''}</span></div>${placed<target?`<div><b>${target-placed}</b><span>CH shown as open slots</span></div>`:''}</div>
-  <div class="legend"><span><i style="background:light-dark(#f1efe8,#2c2c2a)"></i>University &amp; college</span><span><i style="background:light-dark(#eeedfe,#26215c)"></i>Pearson HNC *</span><span><i style="background:light-dark(#faece7,#4a1b0c)"></i>Pearson HND **</span><span><i style="background:light-dark(#e1f5ee,#04342c)"></i>Cyber HTU course</span><span><i style="background:light-dark(#faeeda,#412402)"></i>Apprenticeship</span></div>
-  <div class="plan">${keys.map(k=>{const rs=it.filter(x=>x.sem===k).sort(byOrd);const total=t(k);return `<div class="sem ${/SU$/.test(k)?'summer':''} ${k==='OUT'?'out':''}"><div>${SN[k]}<b>${k==='OUT'?'':total+' CH'}</b></div>${rs.map(x=>`<div class="c ${x.cat} ${x.empty?'empty':''}"><span>${esc(x.name)}${x.code?`<small>${esc(x.code)}</small>`:''}</span><span class="h">${x.ch}</span></div>`).join('')}</div>`}).join('')}</div>`;
+  <div class="legend"><span><i style="background:light-dark(#f1efe8,#2c2c2a)"></i>University &amp; college</span><span><i style="background:light-dark(#eeedfe,#26215c)"></i>Pearson HNC *</span><span><i style="background:light-dark(#faece7,#4a1b0c)"></i>Pearson HND **</span><span><i style="background:light-dark(#e1f5ee,#04342c)"></i>Cyber HTU course</span>${it.some(x=>x.cat==='E')?'<span><i style="background:light-dark(#e6f1fb,#0c2d4a)"></i>Department elective</span>':''}<span><i style="background:light-dark(#faeeda,#412402)"></i>Apprenticeship</span></div>
+  <div class="plan">${keys.map(k=>{const rs=it.filter(x=>x.sem===k).sort(byOrd);const total=t(k);const over=k!=='OUT'&&total>18;return `<div class="sem ${/SU$/.test(k)?'summer':''} ${k==='OUT'?'out':''} ${over?'over':''}"><div>${SN[k]}<b>${k==='OUT'?'':total+' CH'+(over?' · over 18':'')}</b></div>${rs.map(x=>`<div class="c ${x.cat} ${x.empty?'empty':''}"><span>${esc(x.name)}${x.code?`<small>${esc(x.code)}</small>`:''}</span><span class="h">${x.ch}</span></div>`).join('')}</div>`}).join('')}</div>`;
 }
 function renderPlans(){
   drawPlan($('plHNC'),'Student guidance plan — HNC (Technician, 72 CH)','Years 1–2 with the common HNC, then the Computer Science apprenticeships in the Year 2 summer and Year 3 · Semester 1. No university electives.',hncPlan(),72,['Y2S2','Y2S1','Y1S1'],true);
+  drawPlan($('plBSC'),'Student guidance plan — BSc (135 CH)','The full HND-Technical plan, plus University Elective 3 and Leadership Camp in Year 3 · Semester 2, Capstone Project I with the apprenticeships in Year 4 · Semester 1, and the Year 4 courses in Semester 2: your two choices, three Department Electives (student choice) and Capstone Project II.',bscPlan(),135,['Y4S2','Y3S2','Y2S2','Y3S1','Y2S1','Y1S1'],false);
   drawPlan($('plHND'),'Student guidance plan — HND (Technical, 115 CH)','Years 1–3 with the HNC and HND, then the Cybersecurity apprenticeships (18 CH): Apprenticeship 1 in the Year 3 summer, Apprenticeships 2 and 3 in Year 4 · Semester 1. University Electives 1 and 2 only; Leadership Camp is BSc-only.',hndPlan(),115,['Y4S1','Y3S2','Y2S2','Y3S1','Y2S1','Y1S1'],false);
 }
+function renderFoc(){
+  const avail=U.filter(u=>u.l===4&&!M4.includes(u.n)&&!S.o4.includes(u.n));
+  const og=(k,h)=>{const a=avail.filter(u=>u.k===k);return a.length?`<optgroup label="${esc(h)}">${a.map(u=>`<option value="${u.n}" ${S.foc===u.n?'selected':''}>Replace with ${u.n} ${esc(u.t)}</option>`).join('')}</optgroup>`:''};
+  const r=S.foc==='keep'?'Kept: Fundamentals of Computing stays in Year 1 · Semester 1 at 3 CH.'
+    :`Replaced with ${S.foc} ${UN[S.foc].t} in Year 1 · Semester 1, counted at 3 CH like the course it replaces.`;
+  $('foc').innerHTML=`<h3>HTU course check — Fundamentals of Computing</h3>
+  <p>The HTU course <b>Fundamentals of Computing (303131, 3 CH)</b>, now in Year 1 · Semester 1, has similarities to Pearson <b>401 Fundamentals of Computer Science</b>. Should we keep the HTU course, or use its slot for another HNC unit?</p>
+  <label for="focSel">Fundamentals of Computing (303131)</label>
+  <select id="focSel"><option value="keep" ${S.foc==='keep'?'selected':''}>Keep Fundamentals of Computing</option>${og('opt','Replace with an optional unit (Table 2)')}${og('spec','Replace with a specialist unit from another pathway')}</select>
+  <p class="res ${S.foc==='keep'?'':'chg'}">${esc(r)}</p>`;
+}
+function renderBsc(){
+  const fx=(c,t,meta)=>fixed(c,t,meta);
+  $('mB').innerHTML=`<div class="sub2">Added to the HND for the BSc</div>`+
+    fx('','University Elective 3','Year 3 · Semester 2 · 1 CH')+fx('','Leadership Camp','30302232 · Year 3 · Semester 2 · 1 CH')+
+    fx('','Capstone Project I','10203491 · Year 4 · Semester 1 · 1 CH · after 90 CH')+fx('','Capstone Project II','10203492 · Year 4 · Semester 2 · 2 CH')+
+    fx('','Department Electives 1–3','Year 4 · Semester 2 · 3 × 3 CH · student choice')+
+    `<div class="sub2">Your Year 4 choices (${S.bs.length}/${NB})</div>`+
+    S.bs.map(c=>chosen(c,BC[c].t,`${BC[c].k==='de'?'Department Elective':'Year 4 course'} · 3 CH${BC[c].pre?' · needs '+BC[c].pre:''}`,'b'+c)).join('')+slots(NB-S.bs.length,'Year 4 slot — click a course on the right');
+  const full=S.bs.length>=NB,pool=BS.filter(b=>!S.bs.includes(b.c));
+  const g=(k,h)=>{const a=pool.filter(b=>b.k===k);return a.length?`<div class="sub2">${h} (${a.length})</div>`+a.map(b=>opt(b.c,b.t,`3 CH${b.pre?' · needs '+b.pre:''}`,'b'+b.c,full)).join(''):''};
+  $('oB').innerHTML=(full?`<p class="note">Both Year 4 slots are filled. Remove one on the left to swap.</p>`:'')+g('y4','Year 4 courses in the current plan')+g('de','Department Electives');
+  $('bsc-c').textContent=`${S.bs.length}/${NB} chosen`;$('cBSC').textContent=`${S.bs.length}/${NB} Year 4 courses`;
+}
 function render(){
+  renderFoc();renderBsc();
   const c4=panel(4,M4,S.o4,N4,$('sp4').checked,'m4','o4'),c5=panel(5,M5,S.o5,N5,$('sp5').checked,'m5','o5');
   $('l4c').textContent=`${M4.length+S.o4.length}/8 units`;renderPlans();$('l5c').textContent=`${M5.length+S.o5.length}/7 units`;
   $('cHNC').textContent=`${c4}/120 credits`;$('cHND').textContent=`${c5}/120 credits`;
@@ -270,16 +334,18 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-lo]');if(t){const n=+t.dataset.lo;OPEN.has(n)?OPEN.delete(n):OPEN.add(n);render();return}
   const a=e.target.closest('[data-add]'),r=e.target.closest('[data-rm]');
   const k=(a||r)?.dataset[a?'add':'rm'];if(!k)return;
+  if(k[0]==='b'){const c=k.slice(1);if(r)S.bs.splice(S.bs.indexOf(c),1);else if(S.bs.length<NB&&!S.bs.includes(c))S.bs.push(c);render();return}
   const n=+k.slice(1),arr=n<500?S.o4:S.o5,cap=n<500?N4:N5;
   if(r)arr.splice(arr.indexOf(n),1);else if(arr.length<cap)arr.push(n);
   render();
 });
+document.addEventListener('change',e=>{if(e.target.id==='focSel'){const v=e.target.value;S.foc=v==='keep'?'keep':+v;render();toast(S.foc==='keep'?'Fundamentals of Computing kept.':'Fundamentals of Computing replaced.')}});
 $('sp4').addEventListener('change',render);$('sp5').addEventListener('change',render);$('lo4').addEventListener('change',render);$('lo5').addEventListener('change',render);
 $('reset').addEventListener('click',()=>{const who=S.who;S=fresh();S.who=who;render();window.scrollTo({top:0});toast('Cleared.')});
 
 let DL=null;(async()=>{try{if(window.claude&&claude.use)DL=await claude.use('downloads')}catch(e){}})();
 function openDlg(){
-  const miss=[];if(S.o4.length<N4)miss.push(`${N4-S.o4.length} HNC optional`);if(S.o5.length<N5)miss.push(`${N5-S.o5.length} HND optional`);
+  const miss=[];if(S.o4.length<N4)miss.push(`${N4-S.o4.length} HNC optional`);if(S.o5.length<N5)miss.push(`${N5-S.o5.length} HND optional`);if(S.bs.length<NB)miss.push(`${NB-S.bs.length} BSc Year 4`);
   $('dlgNote').textContent=miss.length?`Still open: ${miss.join(', ')}. You can download anyway.`:'';
   $('who').value=S.who||'';$('dlg').classList.add('open');$('who').focus();
 }
@@ -291,11 +357,13 @@ $('dlgF').addEventListener('submit',async e=>{
   e.preventDefault();S.who=$('who').value.trim();save();closeDlg();
   if(!window.XLSX){toast('The Excel library did not load. Check your connection and reload.');return}
   const P=(type,st,n)=>[type,st,`${n} ${UN[n].t}`];
-  const rows=[...M4.map(n=>P('HNC (Pearson Level 4)','Mandatory',n)),...S.o4.map(n=>P('HNC (Pearson Level 4)','Optional',n)),...M5.map(n=>P('HND (Pearson Level 5)','Mandatory',n)),...S.o5.map(n=>P('HND (Pearson Level 5)','Optional',n))];
+  const rows=[...M4.map(n=>P('HNC (Pearson Level 4)','Mandatory',n)),...S.o4.map(n=>P('HNC (Pearson Level 4)','Optional',n)),...M5.map(n=>P('HND (Pearson Level 5)','Mandatory',n)),...S.o5.map(n=>P('HND (Pearson Level 5)','Optional',n)),
+    ['HTU course check','Fundamentals of Computing (303131)',S.foc==='keep'?'Keep':`Replace with ${S.foc} ${UN[S.foc].t}`],
+    ...S.bs.map(c=>['BSc Year 4',BC[c].k==='de'?'Department Elective':'Year 4 course',`${BC[c].t} (${c})`])];
   const ws=XLSX.utils.aoa_to_sheet([['Name',S.who],['Date',new Date().toLocaleDateString('en-GB')],[],['Course type','Mandatory / Optional','Course name'],...rows]);
   ws['!cols']=[{wch:24},{wch:20},{wch:52}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'HNC and HND');
-  for(const [nm2,fn,tg,sm] of [['HNC plan',hncPlan,72,['Y2S2','Y2S1','Y1S1']],['HND plan',hndPlan,115,['Y4S1','Y3S2','Y2S2','Y3S1','Y2S1','Y1S1']]]){
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Selections');
+  for(const [nm2,fn,tg,sm] of [['HNC plan',hncPlan,72,['Y2S2','Y2S1','Y1S1']],['HND plan',hndPlan,115,['Y4S1','Y3S2','Y2S2','Y3S1','Y2S1','Y1S1']],['BSc plan',bscPlan,135,['Y4S2','Y3S2','Y2S2','Y3S1','Y2S1','Y1S1']]]){
     const it=fn();fillGap(it,tg,sm);const keys=Object.keys(SN).filter(k=>it.some(x=>x.sem===k));
     const cols=keys.map(k=>it.filter(x=>x.sem===k).sort(byOrd));const depth=Math.max(...cols.map(c=>c.length));
     const g=[['Name',S.who],[nm2+' — Cybersecurity'],[],keys.map(k=>SN[k])];
@@ -305,7 +373,7 @@ $('dlgF').addEventListener('submit',async e=>{
   }
   const data=new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
   const nm=S.who.replace(/[^\p{L}\p{N} ._-]/gu,'').trim();
-  const filename=`Cyber HNC and HND selection${nm?' - '+nm:''}.xlsx`;
+  const filename=`Cyber HNC HND and BSc selection${nm?' - '+nm:''}.xlsx`;
   if(DL){try{await DL.save({filename,data});toast('Excel file saved.')}catch(err){const c=err&&err.code;toast(c==='declined'?'Download cancelled.':c==='rate_limited'?'A download prompt is already open.':'Downloads are not available here. Open the page in a browser.')}return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Excel file downloaded.')}catch(err){toast('This view blocks downloads.')}
 });
